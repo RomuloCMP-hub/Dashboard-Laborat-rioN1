@@ -38,6 +38,10 @@
   .statusbox b{font-weight:600}
   .statusbox small{display:block;color:rgba(255,255,255,.8);margin-top:2px;font-size:12px}
   .statusbox .err{color:#FFD2CC;margin-top:6px;font-size:12px}
+  .st-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .refresh{font:inherit;font-size:12px;font-weight:600;cursor:pointer;border:0;border-radius:999px;padding:5px 12px;background:#fff;color:#0000FF;white-space:nowrap;flex:none}
+  .refresh:hover{background:#E8EEFF}
+  .refresh:disabled{opacity:.6;cursor:default}
   @media (max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}.side{max-width:none;min-width:0}.lang{align-self:flex-start}}
 
   /* Filtros */
@@ -141,7 +145,10 @@
         <button type="button" data-lang="zh" aria-pressed="false" title="中文">中文</button>
       </div>
       <div class="statusbox">
-        <div id="status" data-i18n="loading">Carregando…</div>
+        <div class="st-row">
+          <div id="status" data-i18n="loading">Carregando…</div>
+          <button type="button" id="btnRefresh" class="refresh">⟳ Atualizar</button>
+        </div>
         <small id="autoTxt"></small>
         <div id="error" class="err" hidden></div>
       </div>
@@ -286,7 +293,7 @@
   const I18N = {
     pt: {
       locale: 'pt-BR', htmlLang: 'pt-BR',
-      eyebrow: 'Serviços de reparo', title: 'Controle de Reparos', loadingSheet: 'Carregando a planilha…', loading: 'Carregando…',
+      eyebrow: 'Serviços de reparo', title: 'Controle de Reparos', loadingSheet: 'Carregando a planilha…', loading: 'Carregando…', refresh: '⟳ Atualizar', refreshing: 'Atualizando…',
       autoRefresh: 'Atualiza sozinho a cada {n} minutos.', updatedAt: 'Atualizado às <b>{h}</b> · <b>{n}</b> registros',
       updateFail: 'Falha na atualização', readError: 'Não foi possível ler a planilha: {e}', keepLast: ' Mostrando os últimos dados carregados.',
       errStatus: 'a planilha respondeu com erro {s}', errNoRows: 'nenhuma linha com data encontrada na planilha.',
@@ -322,7 +329,7 @@
     },
     en: {
       locale: 'en-US', htmlLang: 'en',
-      eyebrow: 'Repair services', title: 'Repair Control', loadingSheet: 'Loading the spreadsheet…', loading: 'Loading…',
+      eyebrow: 'Repair services', title: 'Repair Control', loadingSheet: 'Loading the spreadsheet…', loading: 'Loading…', refresh: '⟳ Refresh', refreshing: 'Refreshing…',
       autoRefresh: 'Refreshes automatically every {n} minutes.', updatedAt: 'Updated at <b>{h}</b> · <b>{n}</b> records',
       updateFail: 'Update failed', readError: 'Could not read the spreadsheet: {e}', keepLast: ' Showing the last loaded data.',
       errStatus: 'the spreadsheet returned error {s}', errNoRows: 'no dated rows found in the spreadsheet.',
@@ -358,7 +365,7 @@
     },
     zh: {
       locale: 'zh-CN', htmlLang: 'zh-CN',
-      eyebrow: '维修服务', title: '维修管控', loadingSheet: '正在加载表格…', loading: '加载中…',
+      eyebrow: '维修服务', title: '维修管控', loadingSheet: '正在加载表格…', loading: '加载中…', refresh: '⟳ 刷新', refreshing: '刷新中…',
       autoRefresh: '每 {n} 分钟自动刷新。', updatedAt: '更新于 <b>{h}</b> · 共 <b>{n}</b> 条记录',
       updateFail: '更新失败', readError: '无法读取表格：{e}', keepLast: ' 正在显示最近一次加载的数据。',
       errStatus: '表格返回错误 {s}', errNoRows: '表格中没有带日期的行。',
@@ -770,6 +777,8 @@
   // ---------- status ----------
   function renderStatus() {
     $('autoTxt').textContent = t('autoRefresh', { n: REFRESH_MIN });
+    $('btnRefresh').textContent = carregando ? t('refreshing') : t('refresh');
+    $('btnRefresh').disabled = carregando;
     if (lastError) {
       $('error').textContent = t('readError', { e: lastError }) + (ALL.length ? t('keepLast') : '');
       $('error').hidden = false;
@@ -796,6 +805,8 @@
   }
   document.querySelectorAll('.lang button').forEach(b => b.addEventListener('click', () => aplicarIdioma(b.dataset.lang)));
 
+  let carregando = false;
+
   // ---------- abas ----------
   function abrirAba(id, rolar) {
     document.querySelectorAll('.tab').forEach(tb => tb.setAttribute('aria-selected', String(tb.dataset.tab === id)));
@@ -811,9 +822,9 @@
   abrirAba(abaIni, false);
 
   // ---------- carga ----------
-  let carregando = false;
   async function load() {
     if (carregando) return; carregando = true;
+    $('btnRefresh').textContent = t('refreshing'); $('btnRefresh').disabled = true;
     try {
       const sep = CSV_URL.includes('?') ? '&' : '?';
       const res = await fetch(CSV_URL + sep + '_=' + Date.now(), { cache: 'no-store' });
@@ -829,6 +840,7 @@
       renderStatus();
     } finally {
       carregando = false;
+      $('btnRefresh').textContent = t('refresh'); $('btnRefresh').disabled = false;
     }
   }
 
@@ -847,6 +859,7 @@
     shown = 50; if (ALL.length) render();
   });
   $('btnMais').addEventListener('click', () => { shown += 100; render(); });
+  $('btnRefresh').addEventListener('click', load);
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { Object.values(charts).forEach(c => c.destroy()); for (const k in charts) delete charts[k]; if (ALL.length) render(); });
 
   aplicarIdioma(LANG);
