@@ -61,6 +61,7 @@
   .msel-list{position:absolute;z-index:30;top:100%;right:0;width:280px;max-width:90vw;max-height:300px;overflow:auto;margin-top:4px;padding:6px;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
   .f-grid .msel-list label{display:flex;flex-direction:row;align-items:center;gap:6px;font-size:13px;color:var(--fg);padding:4px;cursor:pointer}
   .msel-list input{width:auto;margin:0}
+  .msel-list .fd-all{border-bottom:1px solid var(--line);margin-bottom:4px;font-weight:600}
   .f-bar{display:flex;flex-wrap:wrap;gap:6px}
   .pill-btn{font:inherit;font-size:12px;cursor:pointer;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:999px;padding:3px 12px}
   .pill-btn:hover{border-color:var(--blue2)}
@@ -536,17 +537,35 @@
     const box = $('fDiagList');
     const cur = new Set([...box.querySelectorAll('input:checked')].map(i => i.value));
     box.replaceChildren();
+    const all = document.createElement('label'); all.className = 'fd-all';
+    const master = document.createElement('input'); master.type = 'checkbox'; master.id = 'fDiagAll';
+    all.append(master, ' ' + t('allM'));
+    box.appendChild(all);
     for (const v of values) {
       const lab = document.createElement('label');
-      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.value = v; cb.checked = cur.has(v);
+      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.value = v; cb.className = 'fd-item'; cb.checked = cur.has(v);
       lab.append(cb, ' ' + tv(v));
       box.appendChild(lab);
     }
+    syncDiagAll();
     updDiagSum();
   }
+  function diagSel() {
+    const items = document.querySelectorAll('#fDiagList .fd-item');
+    const s = [...document.querySelectorAll('#fDiagList .fd-item:checked')].map(i => i.value);
+    return s.length === items.length ? [] : s;
+  }
+  function syncDiagAll() {
+    const items = [...document.querySelectorAll('#fDiagList .fd-item')];
+    const n = items.filter(i => i.checked).length;
+    const m = $('fDiagAll');
+    m.checked = items.length > 0 && n === items.length;
+    m.indeterminate = n > 0 && n < items.length;
+  }
   function updDiagSum() {
-    const sel = [...document.querySelectorAll('#fDiagList input:checked')];
-    $('fDiagSum').textContent = sel.length === 0 ? t('allM') : sel.length === 1 ? sel[0].parentNode.textContent.trim()
+    const sel = [...document.querySelectorAll('#fDiagList .fd-item:checked')];
+    const total = document.querySelectorAll('#fDiagList .fd-item').length;
+    $('fDiagSum').textContent = sel.length === 0 || sel.length === total ? t('allM') : sel.length === 1 ? sel[0].parentNode.textContent.trim()
       : sel.length + (LANG === 'en' ? ' selected' : LANG === 'zh' ? ' 已选' : ' selecionados');
   }
   function fillSelects() {
@@ -558,7 +577,7 @@
     const raw = $('fBusca').value.trim().toLowerCase();
     const q = norm(raw);
     const de = $('fDe').value, ate = $('fAte').value;
-    const tec = $('fTecnico').value, mod = $('fModelo').value, diag = [...document.querySelectorAll('#fDiagList input:checked')].map(i => i.value), exp = $('fExpedicao').value, rec = $('fReclamacao').value;
+    const tec = $('fTecnico').value, mod = $('fModelo').value, diag = diagSel(), exp = $('fExpedicao').value, rec = $('fReclamacao').value;
     const expSel = $('fExpedicao').selectedIndex > 0;
     const busca = r => {
       if (!raw) return true;
@@ -573,7 +592,7 @@
     );
   }
   function setSelect(id, v) {
-    if (id === 'fDiagnostico') { const cb = [...document.querySelectorAll('#fDiagList input')].find(i => i.value === v); if (cb) cb.checked = !cb.checked; updDiagSum(); shown = 50; render(); return; }
+    if (id === 'fDiagnostico') { const cb = [...document.querySelectorAll('#fDiagList .fd-item')].find(i => i.value === v); if (cb) cb.checked = !cb.checked; syncDiagAll(); updDiagSum(); shown = 50; render(); return; }
     const sel = $(id);
     sel.value = sel.value === v ? '' : v;
     shown = 50; render();
@@ -875,7 +894,10 @@
   // ---------- eventos ----------
   ['fBusca', 'fDe', 'fAte', 'fTecnico', 'fModelo', 'fExpedicao', 'fReclamacao'].forEach(id =>
     $(id).addEventListener('input', () => { shown = 50; if (ALL.length) render(); }));
-  $('fDiagList').addEventListener('change', () => { updDiagSum(); shown = 50; if (ALL.length) render(); });
+  $('fDiagList').addEventListener('change', e => {
+    if (e.target.id === 'fDiagAll') document.querySelectorAll('#fDiagList .fd-item').forEach(i => i.checked = e.target.checked);
+    syncDiagAll(); updDiagSum(); shown = 50; if (ALL.length) render();
+  });
   document.addEventListener('click', e => { const d = $('fDiagBox'); if (d.open && !d.contains(e.target)) d.open = false; });
   document.querySelectorAll('.range').forEach(b => b.addEventListener('click', () => {
     if (!ALL.length) return;
@@ -886,7 +908,7 @@
   $('btnLimpar').addEventListener('click', () => {
     ['fBusca', 'fDe', 'fAte'].forEach(id => $(id).value = '');
     ['fTecnico', 'fModelo', 'fExpedicao', 'fReclamacao'].forEach(id => $(id).selectedIndex = 0);
-    document.querySelectorAll('#fDiagList input').forEach(i => i.checked = false); updDiagSum();
+    document.querySelectorAll('#fDiagList input').forEach(i => i.checked = false); syncDiagAll(); updDiagSum();
     shown = 50; if (ALL.length) render();
   });
   $('btnMais').addEventListener('click', () => { shown += 100; render(); });
