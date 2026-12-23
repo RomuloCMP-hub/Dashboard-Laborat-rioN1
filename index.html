@@ -54,6 +54,13 @@
   @media (min-width:1100px){.f-grid{grid-template-columns:minmax(0,2fr) repeat(7,minmax(0,1fr))}}
   .f-grid label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted);min-width:0}
   .f-grid input,.f-grid select{font:inherit;font-size:14px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;width:100%;min-width:0}
+  .f-field{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted);min-width:0;position:relative}
+  .msel{position:relative;width:100%}
+  .msel summary{list-style:none;cursor:pointer;font-size:14px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .msel summary::-webkit-details-marker{display:none}
+  .msel-list{position:absolute;z-index:30;top:100%;left:0;right:0;max-height:300px;overflow:auto;margin-top:4px;padding:6px;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+  .f-grid .msel-list label{display:flex;flex-direction:row;align-items:center;gap:6px;font-size:13px;color:var(--fg);padding:4px;cursor:pointer}
+  .msel-list input{width:auto;margin:0}
   .f-bar{display:flex;flex-wrap:wrap;gap:6px}
   .pill-btn{font:inherit;font-size:12px;cursor:pointer;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:999px;padding:3px 12px}
   .pill-btn:hover{border-color:var(--blue2)}
@@ -170,7 +177,8 @@
       <label><span data-i18n="to">Até</span> <input id="fAte" type="date"></label>
       <label><span data-i18n="technician">Técnico</span> <select id="fTecnico"></select></label>
       <label><span data-i18n="model">Modelo</span> <select id="fModelo"></select></label>
-      <label><span data-i18n="diagnosis">Diagnóstico</span> <select id="fDiagnostico" multiple size="6"></select></label>
+      <div class="f-field"><span data-i18n="diagnosis">Diagnóstico</span>
+        <details class="msel" id="fDiagBox"><summary id="fDiagSum">Todos</summary><div class="msel-list" id="fDiagList"></div></details></div>
       <label><span data-i18n="shipping">Expedição</span> <select id="fExpedicao"></select></label>
       <label><span data-i18n="complaint">Reclamação</span>
         <select id="fReclamacao">
@@ -513,20 +521,36 @@
   const charts = {};
 
   // ---------- filtros ----------
-  const SELECTS = [['fTecnico', 'tecnico', 'allM', false], ['fModelo', 'modelo', 'allM', false], ['fDiagnostico', 'problema', 'allM', true], ['fExpedicao', 'expedicao', 'allF', true]];
+  const SELECTS = [['fTecnico', 'tecnico', 'allM', false], ['fModelo', 'modelo', 'allM', false], ['fExpedicao', 'expedicao', 'allF', true]];
   function fillSelect(sel, values, label, traduz) {
     const cur = sel.value;
-    const curs = sel.multiple ? [...sel.selectedOptions].map(o => o.value) : null;
     sel.replaceChildren();
     const o = document.createElement('option'); o.value = ''; o.textContent = t(label); sel.appendChild(o);
     for (const v of values) {
       const op = document.createElement('option'); op.value = v; op.textContent = v ? (traduz ? tv(v) : v) : t('blank'); sel.appendChild(op);
     }
-    if (curs) [...sel.options].forEach(op => op.selected = curs.includes(op.value));
-    else if ([...sel.options].some(op => op.value === cur)) sel.value = cur;
+    if ([...sel.options].some(op => op.value === cur)) sel.value = cur;
   }
   function uniq(key) { return [...new Set(ALL.map(r => r[key]))].sort((a, b) => a.localeCompare(b, 'pt-BR')); }
+  function fillDiag(values) {
+    const box = $('fDiagList');
+    const cur = new Set([...box.querySelectorAll('input:checked')].map(i => i.value));
+    box.replaceChildren();
+    for (const v of values) {
+      const lab = document.createElement('label');
+      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.value = v; cb.checked = cur.has(v);
+      lab.append(cb, ' ' + tv(v));
+      box.appendChild(lab);
+    }
+    updDiagSum();
+  }
+  function updDiagSum() {
+    const sel = [...document.querySelectorAll('#fDiagList input:checked')];
+    $('fDiagSum').textContent = sel.length === 0 ? t('allM') : sel.length === 1 ? sel[0].parentNode.textContent.trim()
+      : sel.length + (LANG === 'en' ? ' selected' : LANG === 'zh' ? ' 已选' : ' selecionados');
+  }
   function fillSelects() {
+    fillDiag(uniq('problema').filter(Boolean));
     for (const [id, key, label, traduz] of SELECTS) fillSelect($(id), key === 'expedicao' ? uniq(key) : uniq(key).filter(Boolean), label, traduz);
   }
 
@@ -534,7 +558,7 @@
     const raw = $('fBusca').value.trim().toLowerCase();
     const q = norm(raw);
     const de = $('fDe').value, ate = $('fAte').value;
-    const tec = $('fTecnico').value, mod = $('fModelo').value, diag = [...$('fDiagnostico').selectedOptions].map(o => o.value).filter(Boolean), exp = $('fExpedicao').value, rec = $('fReclamacao').value;
+    const tec = $('fTecnico').value, mod = $('fModelo').value, diag = [...document.querySelectorAll('#fDiagList input:checked')].map(i => i.value), exp = $('fExpedicao').value, rec = $('fReclamacao').value;
     const expSel = $('fExpedicao').selectedIndex > 0;
     const busca = r => {
       if (!raw) return true;
@@ -549,9 +573,9 @@
     );
   }
   function setSelect(id, v) {
+    if (id === 'fDiagnostico') { const cb = [...document.querySelectorAll('#fDiagList input')].find(i => i.value === v); if (cb) cb.checked = !cb.checked; updDiagSum(); shown = 50; render(); return; }
     const sel = $(id);
-    if (sel.multiple) { const op = [...sel.options].find(o => o.value === v); if (op) op.selected = !op.selected; }
-    else sel.value = sel.value === v ? '' : v;
+    sel.value = sel.value === v ? '' : v;
     shown = 50; render();
   }
 
@@ -851,6 +875,8 @@
   // ---------- eventos ----------
   ['fBusca', 'fDe', 'fAte', 'fTecnico', 'fModelo', 'fDiagnostico', 'fExpedicao', 'fReclamacao'].forEach(id =>
     $(id).addEventListener('input', () => { shown = 50; if (ALL.length) render(); }));
+  $('fDiagList').addEventListener('change', () => { updDiagSum(); shown = 50; if (ALL.length) render(); });
+  document.addEventListener('click', e => { const d = $('fDiagBox'); if (d.open && !d.contains(e.target)) d.open = false; });
   document.querySelectorAll('.range').forEach(b => b.addEventListener('click', () => {
     if (!ALL.length) return;
     const last = ALL.reduce((m, r) => r.data > m ? r.data : m, '');
@@ -860,7 +886,7 @@
   $('btnLimpar').addEventListener('click', () => {
     ['fBusca', 'fDe', 'fAte'].forEach(id => $(id).value = '');
     ['fTecnico', 'fModelo', 'fExpedicao', 'fReclamacao'].forEach(id => $(id).selectedIndex = 0);
-    $('fDiagnostico').querySelectorAll('option').forEach(o => o.selected = false);
+    document.querySelectorAll('#fDiagList input').forEach(i => i.checked = false); updDiagSum();
     shown = 50; if (ALL.length) render();
   });
   $('btnMais').addEventListener('click', () => { shown += 100; render(); });
