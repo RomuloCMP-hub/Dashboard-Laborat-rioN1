@@ -170,7 +170,7 @@
       <label><span data-i18n="to">Até</span> <input id="fAte" type="date"></label>
       <label><span data-i18n="technician">Técnico</span> <select id="fTecnico"></select></label>
       <label><span data-i18n="model">Modelo</span> <select id="fModelo"></select></label>
-      <label><span data-i18n="diagnosis">Diagnóstico</span> <select id="fDiagnostico"></select></label>
+      <label><span data-i18n="diagnosis">Diagnóstico</span> <select id="fDiagnostico" multiple size="6"></select></label>
       <label><span data-i18n="shipping">Expedição</span> <select id="fExpedicao"></select></label>
       <label><span data-i18n="complaint">Reclamação</span>
         <select id="fReclamacao">
@@ -516,12 +516,14 @@
   const SELECTS = [['fTecnico', 'tecnico', 'allM', false], ['fModelo', 'modelo', 'allM', false], ['fDiagnostico', 'problema', 'allM', true], ['fExpedicao', 'expedicao', 'allF', true]];
   function fillSelect(sel, values, label, traduz) {
     const cur = sel.value;
+    const curs = sel.multiple ? [...sel.selectedOptions].map(o => o.value) : null;
     sel.replaceChildren();
     const o = document.createElement('option'); o.value = ''; o.textContent = t(label); sel.appendChild(o);
     for (const v of values) {
       const op = document.createElement('option'); op.value = v; op.textContent = v ? (traduz ? tv(v) : v) : t('blank'); sel.appendChild(op);
     }
-    if ([...sel.options].some(op => op.value === cur)) sel.value = cur;
+    if (curs) [...sel.options].forEach(op => op.selected = curs.includes(op.value));
+    else if ([...sel.options].some(op => op.value === cur)) sel.value = cur;
   }
   function uniq(key) { return [...new Set(ALL.map(r => r[key]))].sort((a, b) => a.localeCompare(b, 'pt-BR')); }
   function fillSelects() {
@@ -532,7 +534,7 @@
     const raw = $('fBusca').value.trim().toLowerCase();
     const q = norm(raw);
     const de = $('fDe').value, ate = $('fAte').value;
-    const tec = $('fTecnico').value, mod = $('fModelo').value, diag = $('fDiagnostico').value, exp = $('fExpedicao').value, rec = $('fReclamacao').value;
+    const tec = $('fTecnico').value, mod = $('fModelo').value, diag = [...$('fDiagnostico').selectedOptions].map(o => o.value).filter(Boolean), exp = $('fExpedicao').value, rec = $('fReclamacao').value;
     const expSel = $('fExpedicao').selectedIndex > 0;
     const busca = r => {
       if (!raw) return true;
@@ -542,13 +544,14 @@
     return ALL.filter(r =>
       busca(r) &&
       (!de || r.data >= de) && (!ate || r.data <= ate) &&
-      (!tec || r.tecnico === tec) && (!mod || r.modelo === mod) && (!diag || r.problema === diag) &&
+      (!tec || r.tecnico === tec) && (!mod || r.modelo === mod) && (!diag.length || diag.includes(r.problema)) &&
       (!expSel || r.expedicao === exp) && (!rec || r.reclamacao === rec)
     );
   }
   function setSelect(id, v) {
     const sel = $(id);
-    sel.value = sel.value === v ? '' : v;
+    if (sel.multiple) { const op = [...sel.options].find(o => o.value === v); if (op) op.selected = !op.selected; }
+    else sel.value = sel.value === v ? '' : v;
     shown = 50; render();
   }
 
@@ -856,7 +859,8 @@
   }));
   $('btnLimpar').addEventListener('click', () => {
     ['fBusca', 'fDe', 'fAte'].forEach(id => $(id).value = '');
-    ['fTecnico', 'fModelo', 'fDiagnostico', 'fExpedicao', 'fReclamacao'].forEach(id => $(id).selectedIndex = 0);
+    ['fTecnico', 'fModelo', 'fExpedicao', 'fReclamacao'].forEach(id => $(id).selectedIndex = 0);
+    $('fDiagnostico').querySelectorAll('option').forEach(o => o.selected = false);
     shown = 50; if (ALL.length) render();
   });
   $('btnMais').addEventListener('click', () => { shown += 100; render(); });
