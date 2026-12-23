@@ -482,6 +482,8 @@
   };
   const OBRIGATORIAS = ['data', 'modelo', 'serie', 'tecnico', 'problema', 'reparado', 'expedicao'];
 
+  const EXCLUIDOS_REPARADO = ['Troca de placa', 'Pronto, apenas teste'].map(norm);
+
   function toRecords(rows) {
     const hi = rows.findIndex(r => r.some(c => norm(c) === 'datadaanalise'));
     if (hi < 0) throw new Error(t('errNoHeader'));
@@ -695,7 +697,8 @@
     $('contagem').innerHTML = t('showing', { a: fmtInt(rows.length), b: fmtInt(ALL.length) });
 
     const total = rows.length;
-    const rep = rows.filter(r => r.reparado === 'SIM').length;
+    // Reparados: desconsidera os registros com análise "Troca de placa" ou "Pronto, apenas teste"
+    const rep = rows.filter(r => r.reparado === 'SIM' && !EXCLUIDOS_REPARADO.includes(norm(r.problema))).length;
     const ent = rows.filter(r => r.expedicao === 'ENTREGUE' || r.expedicao === 'ENTREGUE CLIENTE').length;
     const nao = rows.filter(r => r.expedicao === 'NÃO ENTREGUE' || r.expedicao === 'NÃO ENTREGUE CLIENTE').length;
     const ag = rows.filter(r => !r.expedicao).length;
