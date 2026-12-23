@@ -873,7 +873,7 @@
   }
 
   // ---------- eventos ----------
-  ['fBusca', 'fDe', 'fAte', 'fTecnico', 'fModelo', 'fDiagnostico', 'fExpedicao', 'fReclamacao'].forEach(id =>
+  ['fBusca', 'fDe', 'fAte', 'fTecnico', 'fModelo', 'fExpedicao', 'fReclamacao'].forEach(id =>
     $(id).addEventListener('input', () => { shown = 50; if (ALL.length) render(); }));
   $('fDiagList').addEventListener('change', () => { updDiagSum(); shown = 50; if (ALL.length) render(); });
   document.addEventListener('click', e => { const d = $('fDiagBox'); if (d.open && !d.contains(e.target)) d.open = false; });
